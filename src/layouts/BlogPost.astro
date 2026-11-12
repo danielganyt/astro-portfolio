@@ -5,80 +5,87 @@ import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
 import FormattedDate from '../components/FormattedDate.astro';
 import Header from '../components/Header.astro';
+import CodeBlocks from '../components/CodeBlocks.astro';
+import { withBase } from '../consts';
 
-type Props = CollectionEntry<'blog'>['data'];
+type Props = CollectionEntry<'blog'>['data'] & { id?: string };
 
-const { title, description, pubDate, updatedDate, heroImage } = Astro.props;
+const { id, title, description, pubDate, updatedDate, heroImage } = Astro.props;
 ---
 
+<!doctype html>
 <html lang="en">
 	<head>
-		<BaseHead title={title} description={description} />
+		<BaseHead title={title} description={description} image={heroImage} />
 		<style>
-			main {
-				width: calc(100% - 2em);
-				max-width: 100%;
-				margin: 0;
+			.back {
+				display: inline-block;
+				margin-bottom: 2.5rem;
+				font-size: 1rem;
+				color: var(--ink-soft);
+				text-decoration: none;
 			}
-			.hero-image {
-				width: 100%;
+			.back:hover {
+				color: var(--accent);
 			}
-			.hero-image img {
-				display: block;
-				margin: 0 auto;
-				border-radius: 12px;
-				box-shadow: var(--box-shadow);
+			.back::before {
+				content: '←';
+				display: inline-block;
+				margin-right: 0.4em;
+				transition: transform var(--dur-base) var(--ease-out);
 			}
-			.prose {
-				width: 720px;
-				max-width: calc(100% - 2em);
-				margin: auto;
-				padding: 1em;
-				color: rgb(var(--gray-dark));
+			.back:hover::before {
+				transform: translateX(-4px);
 			}
 			.title {
-				margin-bottom: 1em;
-				padding: 1em 0;
-				text-align: center;
-				line-height: 1;
+				margin-bottom: 2.5rem;
 			}
 			.title h1 {
-				margin: 0 0 0.5em 0;
+				display: inline-block;
+				margin-bottom: 0.35em;
 			}
-			.date {
-				margin-bottom: 0.5em;
-				color: rgb(var(--gray));
+			.title .meta {
+				margin: 0;
 			}
 			.last-updated-on {
 				font-style: italic;
+			}
+			.hero-image {
+				margin: 0 0 2.5rem;
+			}
+			.hero-image img {
+				width: 100%;
 			}
 		</style>
 	</head>
 
 	<body>
 		<Header />
-		<main>
+		<main transition:name="page-main">
 			<article>
-				<div class="hero-image">
-					{heroImage && <Image width={1020} height={510} src={heroImage} alt="" />}
-				</div>
-				<div class="prose">
-					<div class="title">
-						<div class="date">
-							<FormattedDate date={pubDate} />
-							{updatedDate && (
-								<div class="last-updated-on">
-									Last updated on <FormattedDate date={updatedDate} />
-								</div>
-							)}
-						</div>
-						<h1>{title}</h1>
-						<hr />
+				<a class="back" href={withBase('/blog')}>All notes</a>
+				<header class="title">
+					<h1 transition:name={id ? `post-title-${id}` : undefined}>{title}</h1>
+					<p class="meta">
+						<FormattedDate date={pubDate} />
+						{updatedDate && (
+							<span class="last-updated-on">
+								· updated <FormattedDate date={updatedDate} />
+							</span>
+						)}
+					</p>
+				</header>
+				{heroImage && (
+					<div class="hero-image">
+						<Image width={1020} height={510} src={heroImage} alt="" />
 					</div>
+				)}
+				<div class="prose">
 					<slot />
 				</div>
 			</article>
 		</main>
 		<Footer />
+		<CodeBlocks />
 	</body>
 </html>

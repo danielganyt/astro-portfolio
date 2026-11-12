@@ -14,13 +14,35 @@ const isActive = target === pathname || (target !== '' && pathname.split('/')[0]
 <a href={href} class:list={[className, { active: isActive }]} {...props}>
 	<slot />
 </a>
+
 <style>
 	a {
+		position: relative;
 		display: inline-block;
+		padding: 0.15em 0;
+		color: var(--ink-soft);
 		text-decoration: none;
+		transition: color var(--dur-fast) var(--ease-out);
 	}
+	/* Underline grows from the left on hover, stays for the active page. */
+	a::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 1.5px;
+		background: var(--accent);
+		transform: scaleX(0);
+		transform-origin: left;
+		transition: transform var(--dur-base) var(--ease-out);
+	}
+	a:hover,
 	a.active {
-		font-weight: bolder;
-		text-decoration: underline;
+		color: var(--ink);
+	}
+	a:hover::after,
+	a.active::after {
+		transform: scaleX(1);
 	}
 </style>

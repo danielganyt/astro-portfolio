@@ -1,0 +1,113 @@
+---
+/**
+ * Side-by-side (stacked on mobile) comparison of a slow query and its fix.
+ *
+ * Usage in an .mdx post:
+ *
+ *   import QueryCompare from '../../components/QueryCompare.astro';
+ *
+ *   <QueryCompare before="4 min 12 s" after="0.8 s" note="180M fact rows, warm cache">
+ *     <Fragment slot="before">
+ *       ```sql
+ *       SELECT ...
+ *       ```
+ *     </Fragment>
+ *     <Fragment slot="after">
+ *       ```sql
+ *       SELECT ...
+ *       ```
+ *     </Fragment>
+ *   </QueryCompare>
+ */
+interface Props {
+	/** Timing or cost of the slow version, e.g. "4 min 12 s" or "2.1M logical reads". */
+	before: string;
+	/** Timing or cost of the fixed version. */
+	after: string;
+	/** Optional context line: data size, cache state, hardware. */
+	note?: string;
+	beforeLabel?: string;
+	afterLabel?: string;
+}
+
+const { before, after, note, beforeLabel = 'Before', afterLabel = 'After' } = Astro.props;
+---
+
+<figure class="compare">
+	<div class="pane slow">
+		<div class="head">
+			<span class="label">{beforeLabel}</span>
+			<span class="time">{before}</span>
+		</div>
+		<slot name="before" />
+	</div>
+	<div class="pane fast">
+		<div class="head">
+			<span class="label">{afterLabel}</span>
+			<span class="time">{after}</span>
+		</div>
+		<slot name="after" />
+	</div>
+	{note && <figcaption class="meta">{note}</figcaption>}
+</figure>
+
+<style>
+	.compare {
+		margin: 2.25rem 0;
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 1rem;
+	}
+	.pane {
+		min-width: 0;
+		border-left: 3px solid var(--rule);
+		padding-left: 1rem;
+	}
+	.pane.slow {
+		border-left-color: #b4534b;
+	}
+	.pane.fast {
+		border-left-color: var(--accent);
+	}
+	.head {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 1rem;
+		margin-bottom: 0.5rem;
+	}
+	.label {
+		font-style: italic;
+		color: var(--ink-soft);
+	}
+	.time {
+		font-size: var(--text-lg);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		letter-spacing: -0.01em;
+	}
+	.slow .time {
+		color: #b4534b;
+	}
+	.fast .time {
+		color: var(--accent);
+	}
+	.pane :global(.code-block),
+	.pane :global(pre) {
+		margin: 0;
+	}
+	figcaption {
+		grid-column: 1 / -1;
+		margin: 0;
+		text-align: left;
+	}
+	@media (min-width: 900px) {
+		.compare {
+			grid-template-columns: 1fr 1fr;
+			gap: 1.5rem;
+			width: min(60rem, calc(100vw - 2.5rem));
+			margin-left: 50%;
+			transform: translateX(-50%);
+		}
+	}
+</style>

@@ -9,28 +9,20 @@ export default defineConfig({
 	site: 'https://danielganyt.github.io',
 	base: '/astro-portfolio',
 	integrations: [mdx(), sitemap()],
+	markdown: {
+		shikiConfig: {
+			theme: 'github-light',
+			wrap: false,
+		},
+	},
 	fonts: [
 		{
-			provider: fontProviders.local(),
-			name: 'Atkinson',
-			cssVariable: '--font-atkinson',
-			fallbacks: ['sans-serif'],
-			options: {
-				variants: [
-					{
-						src: ['./src/assets/fonts/atkinson-regular.woff'],
-						weight: 400,
-						style: 'normal',
-						display: 'swap',
-					},
-					{
-						src: ['./src/assets/fonts/atkinson-bold.woff'],
-						weight: 700,
-						style: 'normal',
-						display: 'swap',
-					},
-				],
-			},
+			provider: fontProviders.google(),
+			name: 'Crimson Pro',
+			cssVariable: '--font-crimson',
+			weights: ['400 700'],
+			styles: ['normal', 'italic'],
+			fallbacks: ['Georgia', 'serif'],
 		},
 	],
 });

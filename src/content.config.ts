@@ -14,6 +14,8 @@ const blog = defineCollection({
 			pubDate: z.coerce.date(),
 			updatedDate: z.coerce.date().optional(),
 			heroImage: z.optional(image()),
+			// Drafts are excluded from lists, RSS, and the build.
+			draft: z.boolean().default(false),
 		}),
 });
 

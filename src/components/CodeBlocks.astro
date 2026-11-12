@@ -1,0 +1,40 @@
+---
+/**
+ * Wraps every Shiki <pre> in `.prose` with a container that carries the
+ * language label and a copy button. Re-runs after each view transition.
+ */
+---
+
+<script>
+	function enhance() {
+		document.querySelectorAll<HTMLPreElement>('.prose pre:not([data-enhanced])').forEach((pre) => {
+			pre.dataset.enhanced = 'true';
+			const wrapper = document.createElement('div');
+			wrapper.className = 'code-block';
+			const lang = pre.dataset.language;
+			if (lang && lang !== 'plaintext' && lang !== 'text') wrapper.dataset.language = lang;
+			pre.parentNode?.insertBefore(wrapper, pre);
+			wrapper.appendChild(pre);
+
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'copy-code';
+			button.textContent = 'Copy';
+			button.addEventListener('click', async () => {
+				try {
+					await navigator.clipboard.writeText(pre.innerText);
+					button.textContent = 'Copied';
+					button.classList.add('copied');
+					setTimeout(() => {
+						button.textContent = 'Copy';
+						button.classList.remove('copied');
+					}, 1600);
+				} catch {
+					button.textContent = 'Select and copy';
+				}
+			});
+			wrapper.appendChild(button);
+		});
+	}
+	document.addEventListener('astro:page-load', enhance);
+</script>
