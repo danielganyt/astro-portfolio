@@ -1,0 +1,568 @@
+---
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import BaseHead from '../../components/BaseHead.astro';
+import Footer from '../../components/Footer.astro';
+import Header from '../../components/Header.astro';
+import JapanMap from '../../components/japan/JapanMap.astro';
+import { withBase } from '../../consts';
+import { PREFECTURES, formatMonth, prefectureBySlug } from '../../data/prefectures';
+
+// Visited prefectures, north to south (JIS order), so prev/next follows the map.
+const entries = (await getCollection('japan'))
+	.map((e) => ({ ...e.data, pref: prefectureBySlug.get(e.data.prefecture)! }))
+	.sort((a, b) => a.pref.id - b.pref.id);
+
+const visited = entries.map((e) => e.prefecture);
+const photoCount = entries.reduce((n, e) => n + e.photos.length, 0);
+
+// Group by month visited: one row per trip, newest first.
+const trips = [...new Set(entries.flatMap((e) => e.visits))]
+	.sort()
+	.reverse()
+	.map((month) => ({ month, prefs: entries.filter((e) => e.visits.includes(month)) }));
+
+const neighbour = (i: number, step: number) => entries[(i + step + entries.length) % entries.length];
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<BaseHead
+			title="Japan"
+			description={`${entries.length} of 47 prefectures, ${trips.length} trips and ${photoCount} photos.`}
+		/>
+	</head>
+	<body>
+		<Header />
+		<main transition:name="page-main" class="wide" data-japan>
+			<section class="layout">
+				<div class="side">
+					<p class="eyebrow"><a href={withBase('/personal')}>Personal</a></p>
+
+					<!-- Overview: shown when nothing is selected (and always without JS). -->
+					<div class="overview" data-overview>
+						<h1>Japan <span lang="ja">日本</span></h1>
+						<p class="lede">
+							<strong>{entries.length}</strong> of 47 prefectures so far, over {trips.length} trips.
+							The blue ones have photos; pick one.
+						</p>
+
+						<ol class="ticks" aria-hidden="true">
+							{PREFECTURES.map((p) => (
+								<li class:list={{ on: visited.includes(p.slug) }} title={p.name} />
+							))}
+						</ol>
+
+						<h2 class="label">Trips</h2>
+						<ol class="trips">
+							{trips.map((t) => (
+								<li>
+									<span class="meta">{formatMonth(t.month)}</span>
+									<span>
+										{t.prefs.map((e, i) => (
+											<>
+												{i > 0 && <span class="sep">·</span>}
+												<a href={`#${e.prefecture}`}>{e.pref.name}</a>
+											</>
+										))}
+									</span>
+								</li>
+							))}
+						</ol>
+					</div>
+
+					<!-- Selected prefecture card: filled in by the script. -->
+					<div class="card" data-card hidden>
+						<a class="back" href="#" data-back>&larr; All of Japan</a>
+						<p class="card-ja" lang="ja" data-card-ja></p>
+						<h1 class="card-en" data-card-en></h1>
+						<p class="meta" data-card-meta></p>
+						<p class="card-summary" data-card-summary></p>
+						<a class="to-photos" href="#" data-card-photos>See the photos &darr;</a>
+						<nav class="step" aria-label="Other prefectures">
+							<a href="#" data-prev>&larr; <span></span></a>
+							<a href="#" data-next><span></span> &rarr;</a>
+						</nav>
+					</div>
+				</div>
+
+				<div class="map-wrap">
+					<JapanMap visited={visited} interactive />
+					<div class="tooltip" data-tooltip hidden></div>
+				</div>
+			</section>
+
+			<!-- One article per visited prefecture. Without JS they all show, in order. -->
+			<div class="galleries">
+				{
+					entries.map((e, i) => (
+						<article
+							id={e.prefecture}
+							class="pref-article"
+							data-article={e.prefecture}
+							data-name={e.pref.name}
+							data-name-ja={e.pref.nameJa}
+							data-months={e.visits.map(formatMonth).join(', ')}
+							data-summary={e.summary}
+							data-photos={e.photos.length}
+							data-prev={neighbour(i, -1).prefecture}
+							data-next={neighbour(i, 1).prefecture}
+						>
+							<header>
+								<h2>
+									{e.pref.name} <span lang="ja">{e.pref.nameJa}</span>
+								</h2>
+								<p class="meta">
+									{e.pref.region} · {e.visits.map(formatMonth).join(', ')}
+								</p>
+								<p class="summary">{e.summary}</p>
+							</header>
+							{e.photos.map((photo) => (
+								<figure class="photo">
+									<Image
+										src={photo.src}
+										alt={photo.alt}
+										widths={[480, 800, 1200, 1600]}
+										sizes="(max-width: 900px) 100vw, 56rem"
+										loading="lazy"
+									/>
+									{photo.caption && <figcaption>{photo.caption}</figcaption>}
+								</figure>
+							))}
+						</article>
+					))
+				}
+			</div>
+		</main>
+		<Footer />
+
+		<script>
+			type Box = [number, number, number, number];
+
+			const DURATION = 750;
+			const MIN_SPAN = 170; // don't zoom tighter than this (viewBox units) on tiny prefectures
+
+			function init() {
+				const root = document.querySelector<HTMLElement>('[data-japan]');
+				if (!root) return;
+				const svg = root.querySelector<SVGSVGElement>('svg.japan-map')!;
+				const group = svg.querySelector('.prefectures')!;
+				const tooltip = root.querySelector<HTMLElement>('[data-tooltip]')!;
+				const overview = root.querySelector<HTMLElement>('[data-overview]')!;
+				const card = root.querySelector<HTMLElement>('[data-card]')!;
+				const articles = new Map(
+					[...root.querySelectorAll<HTMLElement>('[data-article]')].map((a) => [a.dataset.article!, a]),
+				);
+				const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+				const full = svg.dataset.viewbox!.split(' ').map(Number) as Box;
+				let current = [...full] as Box;
+				let frame = 0;
+				let selected: string | null = null;
+
+				root.classList.add('js');
+
+				const shape = (slug: string) => svg.querySelector<SVGPathElement>(`path[data-slug="${slug}"]`);
+
+				function targetBox(slug: string): Box {
+					const [x0, y0, x1, y1] = shape(slug)!.dataset.bounds!.split(' ').map(Number);
+					const span = Math.max(x1 - x0, y1 - y0, MIN_SPAN) * 1.45;
+					const cx = (x0 + x1) / 2;
+					const cy = (y0 + y1) / 2;
+					return [cx - span / 2, cy - span / 2, span, span];
+				}
+
+				function zoomTo(box: Box, animate: boolean) {
+					cancelAnimationFrame(frame);
+					const from = [...current] as Box;
+					const set = (b: Box) => {
+						current = b;
+						svg.setAttribute('viewBox', b.map((n) => n.toFixed(1)).join(' '));
+					};
+					if (!animate || reduceMotion) return set(box);
+					const start = performance.now();
+					const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+					const step = (now: number) => {
+						const t = Math.min((now - start) / DURATION, 1);
+						const k = ease(t);
+						set(from.map((v, i) => v + (box[i] - v) * k) as Box);
+						if (t < 1) frame = requestAnimationFrame(step);
+					};
+					frame = requestAnimationFrame(step);
+				}
+
+				function select(slug: string | null, animate = true) {
+					if (slug && !articles.has(slug)) slug = null;
+					selected = slug;
+
+					svg.querySelectorAll('.pref.selected').forEach((p) => p.classList.remove('selected'));
+					articles.forEach((a, key) => (a.hidden = key !== slug));
+					overview.hidden = !!slug;
+					card.hidden = !slug;
+
+					if (!slug) {
+						svg.removeAttribute('data-selected');
+						zoomTo(full, animate);
+						return;
+					}
+
+					const article = articles.get(slug)!;
+					const path = shape(slug)!;
+					path.classList.add('selected');
+					// Re-append so the selected outline draws above its neighbours.
+					group.appendChild(path.closest('a') ?? path);
+					svg.setAttribute('data-selected', slug);
+					zoomTo(targetBox(slug), animate);
+
+					const d = article.dataset;
+					card.querySelector('[data-card-ja]')!.textContent = d.nameJa!;
+					card.querySelector('[data-card-en]')!.textContent = d.name!;
+					card.querySelector('[data-card-meta]')!.textContent = d.months!;
+					card.querySelector('[data-card-summary]')!.textContent = d.summary!;
+					const toPhotos = card.querySelector<HTMLAnchorElement>('[data-card-photos]')!;
+					toPhotos.hidden = d.photos === '0';
+					toPhotos.textContent = `See the ${d.photos} photo${d.photos === '1' ? '' : 's'} ↓`;
+					for (const dir of ['prev', 'next'] as const) {
+						const target = d[dir]!;
+						const link = card.querySelector<HTMLAnchorElement>(`[data-${dir}]`)!;
+						link.hidden = target === slug;
+						link.href = `#${target}`;
+						link.querySelector('span')!.textContent = articles.get(target)!.dataset.name!;
+					}
+				}
+
+				const fromHash = () => decodeURIComponent(location.hash.slice(1)) || null;
+
+				function go(slug: string | null) {
+					if (slug === selected) return;
+					history.pushState(null, '', slug ? `#${slug}` : location.pathname + location.search);
+					select(slug);
+				}
+
+				// One delegated handler for every in-page link: map shapes, trip list, card nav.
+				const onClick = (ev: MouseEvent) => {
+					const link = (ev.target as Element).closest('a');
+					if (!link || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+					if (link.hasAttribute('data-card-photos')) {
+						ev.preventDefault();
+						articles.get(selected!)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+						return;
+					}
+					if (link.hasAttribute('data-back')) {
+						ev.preventDefault();
+						return go(null);
+					}
+					const href = link.getAttribute('href') ?? '';
+					if (href.startsWith('#') && articles.has(href.slice(1))) {
+						ev.preventDefault();
+						go(href.slice(1));
+					}
+				};
+
+				const onPop = () => select(fromHash());
+
+				const onKey = (ev: KeyboardEvent) => {
+					if (!selected || (ev.target as Element).closest('input, textarea')) return;
+					const d = articles.get(selected)!.dataset;
+					if (ev.key === 'Escape') go(null);
+					else if (ev.key === 'ArrowLeft') go(d.prev!);
+					else if (ev.key === 'ArrowRight') go(d.next!);
+				};
+
+				// Hover label: Japanese + English name and when (or whether) I went.
+				const wrap = svg.parentElement!;
+				const onMove = (ev: PointerEvent) => {
+					const path = (ev.target as Element).closest<SVGPathElement>('path[data-slug]');
+					if (!path || ev.pointerType === 'touch') return void (tooltip.hidden = true);
+					const article = articles.get(path.dataset.slug!);
+					tooltip.innerHTML = '';
+					const title = document.createElement('strong');
+					const sub = document.createElement('span');
+					title.textContent = `${path.dataset.nameJa}  ${path.dataset.name}`;
+					sub.textContent = article ? article.dataset.months! : 'Not yet';
+					tooltip.append(title, sub);
+					tooltip.classList.toggle('visited', !!article);
+					const r = wrap.getBoundingClientRect();
+					tooltip.style.transform = `translate(${ev.clientX - r.left + 14}px, ${ev.clientY - r.top + 14}px)`;
+					tooltip.hidden = false;
+				};
+				const onLeave = () => (tooltip.hidden = true);
+
+				root.addEventListener('click', onClick);
+				svg.addEventListener('pointermove', onMove);
+				svg.addEventListener('pointerleave', onLeave);
+				window.addEventListener('popstate', onPop);
+				document.addEventListener('keydown', onKey);
+				document.addEventListener(
+					'astro:before-swap',
+					() => {
+						cancelAnimationFrame(frame);
+						window.removeEventListener('popstate', onPop);
+						document.removeEventListener('keydown', onKey);
+					},
+					{ once: true },
+				);
+
+				select(fromHash(), false);
+			}
+
+			document.addEventListener('astro:page-load', init);
+		</script>
+
+		<style>
+			main.wide {
+				max-width: 72rem;
+			}
+			.layout {
+				display: grid;
+				grid-template-columns: minmax(16rem, 22rem) 1fr;
+				gap: 3rem;
+				align-items: start;
+			}
+			.side {
+				position: sticky;
+				top: 6rem;
+			}
+			.eyebrow {
+				margin: 0 0 0.75rem;
+				font-size: var(--text-sm);
+				font-style: italic;
+				color: var(--ink-faint);
+			}
+			.eyebrow a {
+				color: inherit;
+			}
+			h1 span[lang='ja'] {
+				font-size: 0.55em;
+				color: var(--ink-faint);
+				font-weight: 400;
+				letter-spacing: 0.08em;
+				margin-left: 0.2em;
+			}
+			.lede {
+				color: var(--ink-soft);
+			}
+			.lede strong {
+				color: var(--accent);
+			}
+
+			/* 47 ticks, one per prefecture, north to south. */
+			.ticks {
+				display: grid;
+				grid-template-columns: repeat(47, 1fr);
+				gap: 2px;
+				list-style: none;
+				padding: 0;
+				margin: 0 0 2rem;
+			}
+			.ticks li {
+				height: 14px;
+				border-radius: 1px;
+				background: var(--paper-deep);
+			}
+			.ticks li.on {
+				background: var(--accent);
+			}
+
+			.label {
+				font-size: var(--text-sm);
+				font-style: italic;
+				font-weight: 400;
+				color: var(--ink-faint);
+				margin-bottom: 0.5rem;
+			}
+			.trips {
+				list-style: none;
+				padding: 0;
+				margin: 0;
+			}
+			.trips li {
+				display: grid;
+				grid-template-columns: 5.5rem 1fr;
+				gap: 0.75rem;
+				padding: 0.6rem 0;
+				border-top: 1px solid var(--rule);
+			}
+			.trips li:last-child {
+				border-bottom: 1px solid var(--rule);
+			}
+			.trips .meta {
+				padding-top: 0.2em;
+			}
+			.sep {
+				color: var(--ink-faint);
+				margin: 0 0.4em;
+			}
+
+			/* Selected-prefecture card */
+			.card .back {
+				font-size: var(--text-sm);
+				color: var(--ink-soft);
+			}
+			.card-ja {
+				margin: 1.5rem 0 0;
+				font-size: 3.6rem;
+				line-height: 1;
+				letter-spacing: 0.06em;
+				color: var(--ink);
+			}
+			.card-en {
+				font-size: var(--text-lg);
+				font-style: italic;
+				font-weight: 400;
+				color: var(--accent);
+				margin: 0.4rem 0 0.1rem;
+			}
+			.card-summary {
+				margin-top: 1rem;
+			}
+			.to-photos {
+				display: inline-block;
+				margin-bottom: 1.5rem;
+			}
+			.step {
+				display: flex;
+				justify-content: space-between;
+				gap: 1rem;
+				padding-top: 0.75rem;
+				border-top: 1px solid var(--rule);
+				font-size: var(--text-sm);
+			}
+			.step a {
+				color: var(--ink-soft);
+			}
+			.step a[hidden] {
+				display: none;
+			}
+			.card:not([hidden]) > * {
+				animation: rise var(--dur-base) var(--ease-out) both;
+			}
+
+			.map-wrap {
+				position: relative;
+				max-width: 46rem;
+				justify-self: center;
+				width: 100%;
+			}
+			.tooltip {
+				position: absolute;
+				top: 0;
+				left: 0;
+				pointer-events: none;
+				display: flex;
+				flex-direction: column;
+				padding: 0.35rem 0.65rem;
+				background: var(--ink);
+				color: var(--paper);
+				border-radius: 4px;
+				font-size: var(--text-sm);
+				line-height: 1.3;
+				white-space: pre;
+				box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+				z-index: 2;
+			}
+			.tooltip span {
+				opacity: 0.7;
+				font-style: italic;
+			}
+			.tooltip[hidden] {
+				display: none;
+			}
+
+			/* Galleries */
+			.galleries {
+				max-width: 56rem;
+				margin: 5rem auto 0;
+			}
+			.pref-article + .pref-article {
+				margin-top: 6rem;
+			}
+			.pref-article[hidden] {
+				display: none;
+			}
+			.pref-article header {
+				max-width: var(--measure);
+				margin: 0 auto 2.5rem;
+				padding-top: 2.5rem;
+				border-top: 1px solid var(--rule);
+				scroll-margin-top: 5rem;
+			}
+			.pref-article {
+				scroll-margin-top: 4rem;
+			}
+			.pref-article h2 span {
+				color: var(--ink-faint);
+				font-weight: 400;
+				margin-left: 0.25em;
+			}
+			.pref-article .summary {
+				color: var(--ink-soft);
+				margin: 0.75rem 0 0;
+			}
+			/* With JS the card already shows the summary next to the map. */
+			.js .pref-article .summary {
+				display: none;
+			}
+			.photo {
+				margin: 0 0 4.5rem;
+			}
+			.photo :global(img) {
+				width: 100%;
+				border-radius: 4px;
+			}
+			figcaption {
+				margin-top: 0.6rem;
+				font-size: var(--text-sm);
+				font-style: italic;
+				color: var(--ink-faint);
+				text-align: center;
+			}
+			/* Photos settle into place as they scroll in (where supported). */
+			@media (prefers-reduced-motion: no-preference) {
+				@supports (animation-timeline: view()) {
+					.photo :global(img) {
+						animation: settle linear both;
+						animation-timeline: view();
+						animation-range: entry 0% cover 30%;
+					}
+				}
+			}
+			@keyframes settle {
+				from {
+					opacity: 0.25;
+					transform: scale(0.94);
+				}
+			}
+
+			@media (max-width: 860px) {
+				.layout {
+					grid-template-columns: 1fr;
+					gap: 1.5rem;
+				}
+				.side {
+					position: static;
+					display: contents;
+				}
+				.eyebrow {
+					order: -2;
+				}
+				.overview {
+					order: -1;
+				}
+				.card {
+					order: 1;
+				}
+				.card-ja {
+					font-size: 2.6rem;
+					margin-top: 0.75rem;
+				}
+				.galleries {
+					margin-top: 3rem;
+				}
+				.photo {
+					margin-bottom: 3rem;
+				}
+			}
+		</style>
+	</body>
+</html>

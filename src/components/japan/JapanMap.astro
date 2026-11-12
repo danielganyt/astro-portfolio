@@ -1,0 +1,176 @@
+---
+/**
+ * Japan prefecture map, projected to SVG at build time (no map library, no
+ * runtime fetch). Okinawa is drawn in an inset in the empty top-left sea.
+ *
+ * interactive: visited prefectures become links to `#slug` and every shape
+ * carries its bounding box, so the page script can zoom to it.
+ */
+import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson';
+import { geoMercator, geoPath } from 'd3-geo';
+import geo from '../../data/japan-prefectures.geo.json';
+import { prefectureById } from '../../data/prefectures';
+
+interface Props {
+	/** Slugs of visited prefectures. */
+	visited: string[];
+	interactive?: boolean;
+	class?: string;
+}
+
+const { visited, interactive = false, class: className } = Astro.props;
+const visitedSet = new Set(visited);
+
+type Pref = Feature<Polygon | MultiPolygon, { id: number }>;
+const features = (geo as FeatureCollection<Polygon | MultiPolygon, { id: number }>).features;
+const OKINAWA = 47;
+const mainland: FeatureCollection = {
+	type: 'FeatureCollection',
+	features: features.filter((f) => f.properties.id !== OKINAWA),
+};
+const okinawa = features.find((f) => f.properties.id === OKINAWA)!;
+
+const W = 1000;
+const H = 1000;
+const PAD = 16;
+const INSET = { x: 14, y: 14, w: 300, h: 190 };
+
+const mainProjection = geoMercator().fitExtent(
+	[
+		[PAD, PAD],
+		[W - PAD, H - PAD],
+	],
+	mainland,
+);
+const insetProjection = geoMercator().fitExtent(
+	[
+		[INSET.x + 18, INSET.y + 30],
+		[INSET.x + INSET.w - 14, INSET.y + INSET.h - 14],
+	],
+	okinawa,
+);
+const mainPath = geoPath(mainProjection).digits(1);
+const insetPath = geoPath(insetProjection).digits(1);
+
+const shapes = features
+	.map((f: Pref) => {
+		const pref = prefectureById.get(f.properties.id)!;
+		const path = f.properties.id === OKINAWA ? insetPath : mainPath;
+		const [[x0, y0], [x1, y1]] = path.bounds(f);
+		return {
+			...pref,
+			d: path(f) ?? '',
+			visited: visitedSet.has(pref.slug),
+			bounds: [x0, y0, x1, y1].map((n) => Math.round(n)).join(' '),
+		};
+	})
+	.sort((a, b) => a.id - b.id);
+---
+
+<svg
+	class:list={['japan-map', className, { interactive }]}
+	viewBox={`0 0 ${W} ${H}`}
+	data-viewbox={`0 0 ${W} ${H}`}
+	preserveAspectRatio="xMidYMid meet"
+	role={interactive ? 'group' : 'img'}
+	aria-label={interactive
+		? 'Map of Japan. Visited prefectures are links.'
+		: `Map of Japan with ${visited.length} of 47 prefectures visited`}
+>
+	<g class="inset" aria-hidden="true">
+		<rect x={INSET.x} y={INSET.y} width={INSET.w} height={INSET.h} rx="6" />
+		<text x={INSET.x + 14} y={INSET.y + 24}>Okinawa</text>
+	</g>
+	<g class="prefectures">
+		{
+			shapes.map((s) =>
+				interactive && s.visited ? (
+					<a href={`#${s.slug}`} aria-label={`${s.name}, visited`} data-slug={s.slug}>
+						<path
+							d={s.d}
+							class="pref visited"
+							data-slug={s.slug}
+							data-name={s.name}
+							data-name-ja={s.nameJa}
+							data-bounds={s.bounds}
+						/>
+					</a>
+				) : (
+					<path
+						d={s.d}
+						class:list={['pref', { visited: s.visited }]}
+						data-slug={s.slug}
+						data-name={s.name}
+						data-name-ja={s.nameJa}
+						data-bounds={s.bounds}
+					/>
+				),
+			)
+		}
+	</g>
+</svg>
+
+<style>
+	.japan-map {
+		display: block;
+		width: 100%;
+		height: auto;
+		overflow: visible;
+	}
+	.inset rect {
+		fill: none;
+		stroke: var(--rule);
+		stroke-width: 1;
+		stroke-dasharray: 3 4;
+		vector-effect: non-scaling-stroke;
+	}
+	.inset text {
+		font-family: var(--font-serif);
+		font-style: italic;
+		font-size: 17px;
+		fill: var(--ink-faint);
+	}
+	.pref {
+		fill: var(--paper-deep);
+		stroke: var(--paper);
+		stroke-width: 1;
+		stroke-linejoin: round;
+		vector-effect: non-scaling-stroke;
+		transition:
+			fill var(--dur-fast) var(--ease-out),
+			opacity var(--dur-base) var(--ease-out);
+	}
+	.pref.visited {
+		fill: var(--accent);
+	}
+
+	/* Interactive behaviour (hover, focus, selection) */
+	.interactive .pref:hover {
+		fill: #d9d9d0;
+	}
+	.interactive .pref.visited {
+		cursor: pointer;
+	}
+	.interactive .pref.visited:hover,
+	.interactive a:focus-visible .pref {
+		fill: #164a6d;
+	}
+	.interactive a:focus-visible {
+		outline: none;
+	}
+	.interactive a:focus-visible .pref {
+		stroke: var(--ink);
+		stroke-width: 2;
+	}
+	.interactive[data-selected] .pref:not(.selected) {
+		opacity: 0.55;
+	}
+	.interactive .pref.selected {
+		fill: var(--accent);
+		stroke: var(--ink);
+		stroke-width: 1.5;
+	}
+	.interactive[data-selected] .inset {
+		opacity: 0.5;
+	}
+</style>
