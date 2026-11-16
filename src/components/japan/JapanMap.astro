@@ -7,8 +7,8 @@
  * carries its bounding box, so the page script can zoom to it.
  */
 import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson';
-import { geoMercator, geoPath } from 'd3-geo';
-import geo from '../../data/japan-prefectures.geo.json';
+import { geoArea, geoMercator, geoPath } from 'd3-geo';
+import rawGeo from '../../data/japan-prefectures.geo.json';
 import { prefectureById } from '../../data/prefectures';
 
 interface Props {
@@ -22,7 +22,30 @@ const { visited, interactive = false, class: className } = Astro.props;
 const visitedSet = new Set(visited);
 
 type Pref = Feature<Polygon | MultiPolygon, { id: number }>;
-const features = (geo as FeatureCollection<Polygon | MultiPolygon, { id: number }>).features;
+
+/**
+ * The GeoJSON follows RFC 7946 (exterior rings counter-clockwise), but d3-geo
+ * treats a counter-clockwise ring as "the whole sphere except this shape".
+ * Flip any ring whose spherical area exceeds a hemisphere so d3 sees the
+ * intended small polygon.
+ */
+function rewind(f: Pref): Pref {
+	const fixPolygon = (rings: number[][][]) => {
+		// Decide from the exterior ring and flip every ring the same way, so
+		// holes keep the opposite winding to their exterior.
+		const area = geoArea({ type: 'Polygon', coordinates: [rings[0]] });
+		return area > 2 * Math.PI ? rings.map((ring) => [...ring].reverse()) : rings;
+	};
+	const geometry =
+		f.geometry.type === 'Polygon'
+			? { ...f.geometry, coordinates: fixPolygon(f.geometry.coordinates) }
+			: { ...f.geometry, coordinates: f.geometry.coordinates.map(fixPolygon) };
+	return { ...f, geometry } as Pref;
+}
+
+const features = (rawGeo as FeatureCollection<Polygon | MultiPolygon, { id: number }>).features.map(
+	rewind,
+);
 const OKINAWA = 47;
 const mainland: FeatureCollection = {
 	type: 'FeatureCollection',
