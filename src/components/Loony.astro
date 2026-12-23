@@ -1,5 +1,4 @@
 ---
-import portrait from '../../2026-12-23_15-35.jpg';
 const { playground = false } = Astro.props;
 ---
 <div id="companion" class:list={{ playground }} transition:persist="loony">
@@ -7,25 +6,30 @@ const { playground = false } = Astro.props;
  <button id="loony" aria-label="Talk to Loony" type="button">
 <svg viewBox="0 0 200 300" aria-hidden="true">
 <defs>
-<radialGradient id="cheeks">
-<stop offset="81%" stop-color="#90adbf">
-</stop>
-<stop offset="100%" stop-color="#90adbf" stop-opacity="0">
-</stop>
-</radialGradient>
-<clipPath id="silhouette">
-<path d="M3 165 C3 96 65 36 133 36 C209 36 267 98 263 183 Q275 215 252 222 Q226 271 184 288 L188 292 L159 312 L158 294 Q101 305 57 266 Q33 266 27 242 Q3 209 3 165Z">
-</path>
-</clipPath>
+ <radialGradient id="loony-skin" cx="37%" cy="30%" r="72%">
+  <stop stop-color="#c1e4ed"/>
+  <stop offset=".65" stop-color="#90afc4"/>
+  <stop offset=".88" stop-color="#86a6bc"/>
+  <stop offset="1" stop-color="#59758f"/>
+ </radialGradient>
+ <linearGradient id="loony-rim" x2="0" y2="1">
+  <stop stop-color="#f3ffff"/>
+  <stop offset="1" stop-color="#91efdf"/>
+ </linearGradient>
 </defs>
 <path id="thread" fill="none" stroke="#596478" stroke-width="12" stroke-linecap="round">
 </path>
 <g transform="translate(5 -22) scale(.71 .74)">
-<image href={portrait.src} width="270" height="387" clip-path="url(#silhouette)">
-</image>
+ <path d="M156 286L159 313L190 292L177 280Z" fill="#526c85"/>
+ <path d="M159 311L156 289L174 290Z" fill="#97b9cc"/>
+ <circle cx="133" cy="166" r="130" fill="url(#loony-skin)"/>
+ <path d="M32 247A130 130 0 0 1 208 60C105 9 0 114 32 247Z" fill="url(#loony-rim)"/>
+ <path d="M217 64A130 130 0 0 1 136 296C220 263 270 158 217 64Z" fill="#526f8b" opacity=".5"/>
+ <ellipse cx="89" cy="64" rx="31" ry="8" transform="rotate(-23 89 64)" fill="white" opacity=".57"/>
+ <ellipse cx="49" cy="245" rx="17" ry="24" transform="rotate(-42 49 245)" fill="#a0cbd3" stroke="#638ea1" stroke-width="2"/>
+ <path d="M34 227Q31 252 63 263Q21 274 34 227Z" fill="#acf6e5"/>
+ <ellipse cx="248" cy="199" rx="18" ry="24" transform="rotate(16 248 199)" fill="#62809c" stroke="#91b5c7" stroke-width="2"/>
 <g id="reaction" fill="#111423" stroke="#111423" stroke-linecap="round">
-<ellipse cx="138" cy="155" rx="99" ry="90" fill="url(#cheeks)" stroke="none">
-</ellipse>
 <g id="features">
  <g id="grin" transform="rotate(-10 138 155)">
   <path d="M98 114l23 5m25 0 24-10" stroke-width="11"/>
