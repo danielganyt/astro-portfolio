@@ -2,8 +2,13 @@
 const { playground = false } = Astro.props;
 ---
 <div id="companion" class:list={{ playground }} transition:persist="loony">
- <div id="speech" role="status" hidden></div>
- <button id="loony" aria-label="Talk to Loony" type="button">
+ <div id="speech" role="status" hidden>
+  <span></span>
+  <svg class="pointer" viewBox="0 0 36 26" aria-hidden="true">
+   <path d="M2 0L16 12L12 16L33 24L23 12L28 8L25 0" fill="white" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+  </svg>
+ </div>
+ <button id="loony" aria-label="Talk to Loony. Hold for one second or press Delete to pop." aria-keyshortcuts="Delete" type="button">
 <svg viewBox="0 0 200 300" aria-hidden="true">
 <defs>
  <radialGradient id="loony-skin" cx="37%" cy="30%" r="72%">
@@ -79,20 +84,100 @@ const { playground = false } = Astro.props;
  svg{position:absolute;inset:0;display:block;width:100%;height:150%;pointer-events:none}
  #gasp,#strain,#flush,[data-face] #grin{display:none}
  [data-face="gasp"] #gasp,[data-face="strain"] #strain,[data-face="flush"] #flush{display:block}
- #speech{position:absolute;box-sizing:border-box;width:max-content;max-width:min(235px,90vw);background:white;border:3px solid black;border-radius:17px;color:#09090d;padding:10px 13px;text-align:center;font:1000 17px/1.08 "Arial Narrow","Segoe UI",system-ui,sans-serif;letter-spacing:-.45px;filter:drop-shadow(0 4px black);overflow-wrap:anywhere;z-index:1}
- #speech::after{content:"";position:absolute;left:var(--tail);bottom:-11px;width:16px;height:16px;background:white;transform:translateX(-50%) rotate(45deg);border:solid black;border-width:0 3px 3px 0}
- #speech.below::after{bottom:auto;top:-11px;transform:translateX(-50%) rotate(225deg)}
+ @font-face {
+  font-family: "Lilita One";
+  src: url("../assets/fonts/LilitaOne-Regular.ttf") format("truetype");
+  font-display: swap;
+ }
+ #speech {
+  position:absolute;
+  box-sizing:border-box;
+  width:max-content;
+  max-width:min(224px,90vw);
+  background:#fff;
+  border:3px solid #08070c;
+  border-radius:18px;
+  color:#08070c;
+  padding:10px 13px 11px;
+  text-align:left;
+  font:400 18px/1.08 "Lilita One",system-ui,sans-serif;
+  filter:drop-shadow(0 4px #08070c);
+  overflow-wrap:anywhere;
+  z-index:1;
+ }
+ #speech .pointer {
+  width:36px;height:26px;inset:auto auto -25px var(--tail);
+  transform:translateX(-50%) scaleX(var(--side));
+ }
+ #speech.below .pointer {
+  bottom:auto;top:-25px;
+  transform:translateX(-50%) scale(var(--side),-1);
+ }
+ #loony{-webkit-touch-callout:none}
+ #loony.inflating svg{transform-origin:50% 34%;animation:inflate 1s ease-in forwards}
+ @keyframes inflate {
+  40% {transform:scale(1.04)}
+  85% {transform:scale(1.22) rotate(-5deg)}
+  100% {transform:scale(1.34) rotate(5deg)}
+ }
+ #companion::after {
+  content:"";display:none;position:absolute;left:var(--pop-x);top:var(--pop-y);
+  width:min(42vw,190px);aspect-ratio:1;background:#ffda38;
+  clip-path:polygon(50% 0,58% 32%,88% 7%,72% 39%,100% 44%,72% 56%,96% 85%,60% 69%,50% 100%,40% 68%,9% 92%,26% 58%,0 47%,31% 39%,13% 9%,42% 31%);
+ }
+ #companion.popped::after{display:block;animation:burst .38s ease-out forwards}
+ @keyframes burst {
+  from{transform:translate(-50%,-50%) scale(.25);background:white}
+  to{transform:translate(-50%,-50%) scale(1.25);opacity:0}
+ }
+ @media (prefers-reduced-motion:reduce){
+  #loony.inflating svg{animation:none;filter:brightness(1.25)}
+  #companion.popped::after{display:none}
+ }
  @media print{#companion{display:none}}
 </style>
 <script>
 const lines = {
- Squish:["I’m a pancake with a string.","Is this what a hug feels like?","I can see both sides of my face.","A little flatter and I’ll fit in your wallet."],
- Tap:["Hi! I’m Loony. Give me a toss!","You’ve got a little screen on your finger.","My birthday party got cancelled. Someone brought a cactus.","I’m saving up for a ceiling fan. For revenge.","Do clouds ever look down and see shapes in us?","I swallowed a kazoo once. Longest hiccups of my life."],
- Drag:["I can see your house from here!","Where are we parking?","Careful with the knot. That’s my entire outfit.","You lead. I’ll float."],
- Shake:["Shake away, your losing streak has to end sometime.","I can hear colors.","My helium just turned to butter.","Which one of you three is holding me?","I think I lost a vowel. Lny."],
- Toss:["I HAVE A PILOT’S LICENSE!","That was a lie about the license!","Tell the moon I’m on my way!","Look, no hands! Or feet!"],
- Bounce:["Who put a wall in the sky?","Yep. Still solid.","I meant to do that.","Please tell me nobody filmed that."],
-
+ // Fan dialogue, including adaptations of in-game reactions.
+ Squish:[
+  "Gus! Shield! NOW!",
+  "Is this how Sprout makes those walls?",
+  "I said Gem Grab, not balloon grab!",
+  "Get Frank off me. I can hear his headphones."
+ ],
+ Tap:[
+  "Gus, who’s that OTHER balloon?",
+  "Spike wants a hug. You go first.",
+  "Doug keeps trying to give me hot dogs.",
+  "Nine gems and you chased a Mortis?",
+  "I know the name of Gigi’s glove. It’s Mitt.",
+  "I asked Spike where Gus went. Still waiting.",
+  "Hold me still for a second and I’ll pop. Don’t tell Gus."
+ ],
+ Drag:[
+  "Are we looking for Gus or camping in this bush?",
+  "Wrong way! The safe’s over THERE!",
+  "Let go, Gene. I know that was you.",
+  "If we’re going to Starr Park, I call the front seat."
+ ],
+ Shake:[
+  "Shake away, your losing streak has to end sometime.",
+  "Did Frank just use his Super?",
+  "Even Stu takes a break between dashes.",
+  "Poco, turn down the bass!"
+ ],
+ Toss:[
+  "I’m not the Brawl Ball!",
+  "El Primo! Throw THEM!",
+  "Dynamike, you left me on the jump pad!",
+  "Catch me, Gus!"
+ ],
+ Bounce:[
+  "Rico makes that look easy.",
+  "Colt, you missed a wall.",
+  "I take it back. Nice wall, Sprout.",
+  "Another bounce and I’m charging my Super!"
+ ]
 };
 type Action=keyof typeof lines;
 
@@ -131,10 +216,31 @@ function resize(){
 }
 resize();
 new ResizeObserver(resize).observe(stage);
+let popTimer=0;
+function cancelPop(){
+ window.clearTimeout(popTimer);
+ loony.classList.remove('inflating');
+}
+function pop(){
+ cancelPop();
+ const rect=loony.getBoundingClientRect();
+ stage.style.setProperty('--pop-x',rect.x+rect.width/2+'px');
+ stage.style.setProperty('--pop-y',rect.y+rect.height/2+'px');
+ stage.classList.add('popped');
+ held=null;
+ loony.hidden=true;
+ bubble.hidden=true;
+}
+loony.oncontextmenu=e=>e.preventDefault();
+loony.onkeydown=e=>{if(e.key==='Delete')pop()};
+window.addEventListener('blur',cancelPop);
+document.addEventListener('astro:before-swap',cancelPop);
 loony.onclick=e=>{if(e.detail===0)say('Tap')};
 let px=0,py=0,time=0,distance=0,turns=0;
 loony.onpointerdown=e=>{
- if(held!==null)return;
+ if(held!==null || e.button!==0)return;
+ loony.classList.add('inflating');
+ popTimer=window.setTimeout(pop,1000);
  held=e.pointerId;loony.setPointerCapture(held);
  rawX=x;rawY=y;squished=false;
  px=e.clientX;py=e.clientY;time=e.timeStamp;distance=turns=vx=vy=0;
@@ -145,6 +251,7 @@ loony.onpointermove=e=>{
  const dx=e.clientX-px,dy=e.clientY-py,dt=Math.max(8,e.timeStamp-time)/1000;
  if(dx*vx+dy*vy < -1800 && ++turns===3)say('Shake');
  distance+=Math.hypot(dx,dy);
+ if(distance>9 && popTimer){cancelPop();popTimer=0}
  if(distance>9&&distance-Math.hypot(dx,dy)<=9)say('Drag');
  rawX+=dx;rawY+=dy;
  x=clamp(rawX,w);y=clamp(rawY,h);
@@ -157,6 +264,7 @@ loony.onpointermove=e=>{
 };
 loony.onpointerup=e=>{
  if(e.pointerId!==held)return;
+ cancelPop();
  held=null;
  if(Math.hypot(pressX,pressY)>.08){
   vx=-pressX*1250;vy=-pressY*1250;
@@ -164,11 +272,12 @@ loony.onpointerup=e=>{
  else if(e.timeStamp-time>90)vx=vy=0;
  else if(turns<3&&Math.hypot(vx,vy)>450)say('Toss');
 };
-loony.onlostpointercapture=e=>{if(e.pointerId===held){held=null;vx=vy=0}};
+loony.onlostpointercapture=e=>{if(e.pointerId===held){cancelPop();held=null;vx=vy=0}};
 
 let prev=performance.now();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function frame(now:number){
+ if(loony.hidden)return;
  const dt=Math.min(.035,(now-prev)/1000);prev=now;
  if(held===null){
  const drag=Math.exp(-2.3*dt);
@@ -212,7 +321,7 @@ function frame(now:number){
  if(moving || now>until)bubble.hidden=true;
  if(!moving && pending){
   const pool=lines[pending];
-  bubble.textContent=pool[counts[pending]++%pool.length];
+  bubble.querySelector("span")!.textContent=pool[counts[pending]++%pool.length];
   pending=null;
   until=now+4000;
   bubble.hidden=false;
@@ -220,16 +329,15 @@ function frame(now:number){
  if(!bubble.hidden){
   const cx=left+93*unit*scaleX;
   const bx=10+clamp(cx-bubble.offsetWidth/2,stage.clientWidth-bubble.offsetWidth-20);
-  const below=top<bubble.offsetHeight+26;
-  const by=below?top+196*unit*scaleY+18:top-bubble.offsetHeight-20;
+  const below=top<bubble.offsetHeight+40;
+  const by=below?top+196*unit*scaleY+29:top-bubble.offsetHeight-31;
   bubble.classList.toggle('below',below);
-  bubble.style.setProperty('--tail',Math.max(19,Math.min(bubble.offsetWidth-25,cx-bx-3))+'px');
+  const side=cx>bx+bubble.offsetWidth/2?1:-1;
+  bubble.style.setProperty('--side',String(side));
+  bubble.style.setProperty('--tail',Math.max(28,Math.min(bubble.offsetWidth-34,cx-bx-3-side*14))+'px');
   bubble.style.transform='translate('+bx+'px,'+clamp(by,stage.clientHeight-bubble.offsetHeight-8)+'px)';
  }
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 </script>
-
-
-
