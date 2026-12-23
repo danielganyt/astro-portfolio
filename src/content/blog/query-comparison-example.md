@@ -1,6 +1,6 @@
 ---
 title: 'Example: showing a slow query next to its fix'
-description: 'A draft that demonstrates the QueryCompare component. Delete or rewrite it.'
+description: 'A draft that demonstrates the QueryCompare component.'
 pubDate: 'Nov 01 2026'
 draft: true
 ---

@@ -1,0 +1,231 @@
+---
+import portrait from '../../2026-12-23_15-35.jpg';
+const { playground = false } = Astro.props;
+---
+<div id="companion" class:list={{ playground }} transition:persist="loony">
+ <div id="speech" role="status" hidden></div>
+ <button id="loony" aria-label="Talk to Loony" type="button">
+<svg viewBox="0 0 200 300" aria-hidden="true">
+<defs>
+<radialGradient id="cheeks">
+<stop offset="81%" stop-color="#90adbf">
+</stop>
+<stop offset="100%" stop-color="#90adbf" stop-opacity="0">
+</stop>
+</radialGradient>
+<clipPath id="silhouette">
+<path d="M3 165 C3 96 65 36 133 36 C209 36 267 98 263 183 Q275 215 252 222 Q226 271 184 288 L188 292 L159 312 L158 294 Q101 305 57 266 Q33 266 27 242 Q3 209 3 165Z">
+</path>
+</clipPath>
+</defs>
+<path id="thread" fill="none" stroke="#596478" stroke-width="12" stroke-linecap="round">
+</path>
+<g transform="translate(5 -22) scale(.71 .74)">
+<image href={portrait.src} width="270" height="387" clip-path="url(#silhouette)">
+</image>
+<g id="reaction" fill="#111423" stroke="#111423" stroke-linecap="round">
+<ellipse cx="138" cy="155" rx="99" ry="90" fill="url(#cheeks)" stroke="none">
+</ellipse>
+<g id="features">
+ <g id="grin" transform="rotate(-10 138 155)">
+  <path d="M98 114l23 5m25 0 24-10" stroke-width="11"/>
+  <path d="M78 166 Q79 141 106 145 Q138 150 170 145 Q202 140 199 168 C199 218 78 218 78 166Z" fill="#fafbff" stroke="none"/>
+  <path d="M111 147l-12 48m39-47v56m27-56 13 47" stroke="#91abba" stroke-width="3"/>
+ </g>
+ <g id="gasp">
+<path d="M101 107l25 12m25 0 25-12" stroke-width="10">
+</path>
+<ellipse cx="138" cy="158" rx="18" ry="23">
+</ellipse>
+<ellipse cx="138" cy="145" rx="12" ry="6" fill="white" stroke="none">
+</ellipse>
+</g>
+<g id="strain">
+<path d="M93 110l38 18m14 0 38-18M133 100v12m10-12v12" stroke-width="8">
+</path>
+<path d="M85 176C85 125 191 125 191 176Q190 205 166 199Q138 192 110 199Q85 205 85 176Z" fill="white" stroke-width="3">
+</path>
+<path d="M108 146l11 50m19-58v57m30-49-11 50" stroke-width="2">
+</path>
+</g>
+<g id="flush">
+<path d="M93 110l36 16m19 0 36-16" stroke-width="12">
+</path>
+<path d="M123 154Q138 170 153 154" fill="none" stroke-width="7">
+</path>
+<g fill="#ed8299" stroke="none">
+<ellipse cx="87" cy="147" rx="17" ry="8">
+</ellipse>
+<ellipse cx="189" cy="147" rx="17" ry="8">
+</ellipse>
+</g>
+</g>
+</g>
+</g>
+</g>
+</svg>
+ </button>
+</div>
+<style>
+ #companion{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1000}
+ #loony{position:absolute;left:0;top:0;transform-origin:0 0;background:none;border:0;padding:0;margin:0;width:min(24vw,24dvh,108px);height:auto;aspect-ratio:1;cursor:grab;touch-action:none;user-select:none;pointer-events:auto;border-radius:50%;overflow:visible;-webkit-tap-highlight-color:transparent}
+ #loony:focus-visible{background:#ffdf63}
+ .playground #loony{width:min(54vw,47dvh,240px)}
+ #loony:active{cursor:grabbing}
+ svg{position:absolute;inset:0;display:block;width:100%;height:150%;pointer-events:none}
+ #gasp,#strain,#flush,[data-face] #grin{display:none}
+ [data-face="gasp"] #gasp,[data-face="strain"] #strain,[data-face="flush"] #flush{display:block}
+ #speech{position:absolute;box-sizing:border-box;width:max-content;max-width:min(235px,90vw);background:white;border:3px solid black;border-radius:17px;color:#09090d;padding:10px 13px;text-align:center;font:1000 17px/1.08 "Arial Narrow","Segoe UI",system-ui,sans-serif;letter-spacing:-.45px;filter:drop-shadow(0 4px black);overflow-wrap:anywhere;z-index:1}
+ #speech::after{content:"";position:absolute;left:var(--tail);bottom:-11px;width:16px;height:16px;background:white;transform:translateX(-50%) rotate(45deg);border:solid black;border-width:0 3px 3px 0}
+ #speech.below::after{bottom:auto;top:-11px;transform:translateX(-50%) rotate(225deg)}
+ @media print{#companion{display:none}}
+</style>
+<script>
+const lines = {
+ Squish:["I’m a pancake with a string.","Is this what a hug feels like?","I can see both sides of my face.","A little flatter and I’ll fit in your wallet."],
+ Tap:["Hi! I’m Loony. Give me a toss!","You’ve got a little screen on your finger.","My birthday party got cancelled. Someone brought a cactus.","I’m saving up for a ceiling fan. For revenge.","Do clouds ever look down and see shapes in us?","I swallowed a kazoo once. Longest hiccups of my life."],
+ Drag:["I can see your house from here!","Where are we parking?","Careful with the knot. That’s my entire outfit.","You lead. I’ll float."],
+ Shake:["Shake away, your losing streak has to end sometime.","I can hear colors.","My helium just turned to butter.","Which one of you three is holding me?","I think I lost a vowel. Lny."],
+ Toss:["I HAVE A PILOT’S LICENSE!","That was a lie about the license!","Tell the moon I’m on my way!","Look, no hands! Or feet!"],
+ Bounce:["Who put a wall in the sky?","Yep. Still solid.","I meant to do that.","Please tell me nobody filmed that."],
+
+};
+type Action=keyof typeof lines;
+
+const stage=document.getElementById('companion')!;
+const loony=stage.querySelector('button')!;
+const bubble=stage.querySelector<HTMLElement>('#speech')!;
+const features=stage.querySelector('#features')!;
+const thread=stage.querySelector('#thread')!;
+const playground=stage.classList.contains('playground');
+const counts={Tap:0,Drag:0,Shake:0,Toss:0,Bounce:0,Squish:0};
+let lastSpeech=-10000,pending:Action|null=playground?'Tap':null,until=0;
+function say(action:Action){
+ pending=action;
+ lastSpeech=performance.now();
+}
+let x=0,y=0,w=0,h=0,vx=0,vy=0,held:number|null=null;
+let rawX=0,rawY=0,pressX=0,pressY=0,sx=0,sy=0,dxSpring=0,dySpring=0;
+let unit=1,squished=false;
+const key=playground?'loony-play':'loony-site';
+let start=playground?[.5,.43]:[.95,.89];
+try{
+ const saved=sessionStorage.getItem(key);
+ if(saved) start=JSON.parse(saved);
+}catch{}
+function save(){
+ try{sessionStorage.setItem(key,JSON.stringify([x/w,y/h]))}catch{}
+}
+window.addEventListener('pagehide',save);
+document.addEventListener('astro:before-swap',save);
+function resize(){
+ const [rx,ry]=w&&h?[x/w,y/h]:start;
+ unit=loony.offsetWidth/200;
+ w=stage.clientWidth-186*unit;
+ h=stage.clientHeight-196*unit;
+ x=rx*w;y=ry*h;
+}
+resize();
+new ResizeObserver(resize).observe(stage);
+loony.onclick=e=>{if(e.detail===0)say('Tap')};
+let px=0,py=0,time=0,distance=0,turns=0;
+loony.onpointerdown=e=>{
+ if(held!==null)return;
+ held=e.pointerId;loony.setPointerCapture(held);
+ rawX=x;rawY=y;squished=false;
+ px=e.clientX;py=e.clientY;time=e.timeStamp;distance=turns=vx=vy=0;
+};
+const clamp=(v:number,max:number)=>Math.max(0,Math.min(max,v));
+loony.onpointermove=e=>{
+ if(held!==e.pointerId)return;
+ const dx=e.clientX-px,dy=e.clientY-py,dt=Math.max(8,e.timeStamp-time)/1000;
+ if(dx*vx+dy*vy < -1800 && ++turns===3)say('Shake');
+ distance+=Math.hypot(dx,dy);
+ if(distance>9&&distance-Math.hypot(dx,dy)<=9)say('Drag');
+ rawX+=dx;rawY+=dy;
+ x=clamp(rawX,w);y=clamp(rawY,h);
+ pressX=.56*Math.tanh((rawX-x)/(60*unit));
+ pressY=.56*Math.tanh((rawY-y)/(60*unit));
+ if(!squished && Math.hypot(pressX,pressY)>.24){
+  squished=true;say('Squish');
+ }
+ vx=Math.max(-1800,Math.min(1800,dx/dt));vy=Math.max(-1800,Math.min(1800,dy/dt));px=e.clientX;py=e.clientY;time=e.timeStamp;
+};
+loony.onpointerup=e=>{
+ if(e.pointerId!==held)return;
+ held=null;
+ if(Math.hypot(pressX,pressY)>.08){
+  vx=-pressX*1250;vy=-pressY*1250;
+ }else if(distance<=9){vx=vy=0;say('Tap')}
+ else if(e.timeStamp-time>90)vx=vy=0;
+ else if(turns<3&&Math.hypot(vx,vy)>450)say('Toss');
+};
+loony.onlostpointercapture=e=>{if(e.pointerId===held){held=null;vx=vy=0}};
+
+let prev=performance.now();
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function frame(now:number){
+ const dt=Math.min(.035,(now-prev)/1000);prev=now;
+ if(held===null){
+ const drag=Math.exp(-2.3*dt);
+ vx*=drag;vy*=drag;
+ x+=vx*dt;y+=vy*dt;
+ if(x<0||x>w||y<0||y>h){
+ if(now-lastSpeech>650 && turns<3&&Math.hypot(vx,vy)>210)say('Bounce');
+ if(x<0||x>w){dxSpring=Math.sign(x)*Math.min(32,Math.abs(vx)*.045);vx*=-.78}
+ if(y<0||y>h){dySpring=Math.sign(y)*Math.min(32,Math.abs(vy)*.045);vy*=-.78}
+ x=clamp(x,w);y=clamp(y,h);
+ }
+ pressX=pressY=0;
+ }
+ // Small integration steps keep the spring stable on slower phones.
+ for(let remaining=dt;remaining>0;remaining-=.006){
+  const step=Math.min(.006,remaining);
+  dxSpring+=((pressX-sx)*1000-36*dxSpring)*step;
+  dySpring+=((pressY-sy)*1000-36*dySpring)*step;
+  sx+=dxSpring*step;sy+=dySpring*step;
+ }
+ const a=Math.min(.6,Math.abs(sx)),b=Math.min(.6,Math.abs(sy));
+ const face=a+b>.12 || (held!==null && turns>=3) ? 'strain'
+  : Math.hypot(vx,vy)>300 ? 'gasp'
+  : held!==null || now-lastSpeech<650 ? 'flush' : '';
+ if(face!== (loony.dataset.face ?? '')){
+  if(face)loony.dataset.face=face;
+  else delete loony.dataset.face;
+ }
+ const scaleX=1-a+.55*b,scaleY=1-b+.55*a;
+ // Push the curved edge slightly through the clipping plane for a flat contact patch.
+ const left=clamp(x+(186*unit*(1-scaleX))*(sx>0?1:0),w+186*unit*(1-scaleX))+sx*22*unit;
+ const bob=held===null && !reduced.matches ? 5*Math.sin(now/750) : 0;
+ const top=clamp(y+bob+(196*unit*(1-scaleY))*(sy>0?1:0),h+196*unit*(1-scaleY))+sy*22*unit;
+ loony.style.transform='translate('+(left-7*unit*scaleX)+'px,'+(top-4*unit*scaleY)+'px) scale('+scaleX+','+scaleY+')';
+ // Cancel the body's nonuniform scaling, then shrink the entire expression to fit.
+ const fit=Math.min(.71,.71*scaleX,.74*scaleY);
+ features.setAttribute('transform', 'translate(138 155) scale('+fit/(.71*scaleX)+' '+fit/(.74*scaleY)+') translate(-138 -155)');
+ const tail=clamp((stage.clientHeight-top)/(unit*scaleY)-196,97);
+ thread.setAttribute('d','M127 201 q'+(28-Math.tanh(vx/500)*45)+' '+tail*.3+' 0 '+tail*.5+' t0 '+tail*.5);
+ const moving=held!==null || Math.hypot(vx,vy)>120;
+ if(moving || now>until)bubble.hidden=true;
+ if(!moving && pending){
+  const pool=lines[pending];
+  bubble.textContent=pool[counts[pending]++%pool.length];
+  pending=null;
+  until=now+4000;
+  bubble.hidden=false;
+ }
+ if(!bubble.hidden){
+  const cx=left+93*unit*scaleX;
+  const bx=10+clamp(cx-bubble.offsetWidth/2,stage.clientWidth-bubble.offsetWidth-20);
+  const below=top<bubble.offsetHeight+26;
+  const by=below?top+196*unit*scaleY+18:top-bubble.offsetHeight-20;
+  bubble.classList.toggle('below',below);
+  bubble.style.setProperty('--tail',Math.max(19,Math.min(bubble.offsetWidth-25,cx-bx-3))+'px');
+  bubble.style.transform='translate('+bx+'px,'+clamp(by,stage.clientHeight-bubble.offsetHeight-8)+'px)';
+ }
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+
+
+
